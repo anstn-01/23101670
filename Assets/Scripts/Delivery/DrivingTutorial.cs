@@ -84,20 +84,20 @@ public class DrivingTutorial : MonoBehaviour
     static void TryCreate(UnityEngine.SceneManagement.Scene s)
     {
         if (s.name.IndexOf("Tutorial", StringComparison.OrdinalIgnoreCase) < 0) return;
-        if (FindFirstObjectByType<DrivingTutorial>() != null) return;
+        if (FindAnyObjectByType<DrivingTutorial>() != null) return;
         new GameObject("DrivingTutorial").AddComponent<DrivingTutorial>();
     }
 
     // ---------- 시작 ----------
     void Start()
     {
-        if (seat == null) seat = FindFirstObjectByType<CarSeat>();
-        if (car == null) car = FindFirstObjectByType<CarDrive>();
+        if (seat == null) seat = FindAnyObjectByType<CarSeat>();
+        if (car == null) car = FindAnyObjectByType<CarDrive>();
         if (finishLine == null)
             foreach (var t in FindObjectsByType<Transform>(FindObjectsSortMode.None))
                 if (t.name.IndexOf("start_finish", StringComparison.OrdinalIgnoreCase) >= 0) { finishLine = t; break; }
         if (packingArea == null) { var pa = GameObject.Find("ParcelSet"); if (pa != null) packingArea = pa.transform; }
-        cargoBed = FindFirstObjectByType<PickupCargoBed>();
+        cargoBed = FindAnyObjectByType<PickupCargoBed>();
 
         aButton = new InputAction("Tutorial A", InputActionType.Button);
         aButton.AddBinding("<XRController>{RightHand}/primaryButton");
@@ -178,7 +178,7 @@ public class DrivingTutorial : MonoBehaviour
     // 씬에 XR 카메라 말고 따로 있는 Main Camera 가 헤드셋 화면을 덮어 회색/고정 화면이 되는 문제 방지
     void DisableStrayCameras()
     {
-        var origin = FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+        var origin = FindAnyObjectByType<Unity.XR.CoreUtils.XROrigin>();
         if (origin == null || origin.Camera == null) return;
         foreach (var cam in FindObjectsByType<Camera>(FindObjectsSortMode.None))
         {
@@ -286,8 +286,8 @@ public class DrivingTutorial : MonoBehaviour
             steps.Add(new Step
             {
                 title = n++ + ". 날개 닫아 포장하기",
-                desc = "상자 날개 4장을 그립 버튼으로 잡아 모두 닫으면\n테이프가 자동으로 붙어 포장돼요.",
-                left = Part.Grip, right = Part.Grip, hint = "그립으로 날개 4장 닫기",
+                desc = "상자 날개 2장을 그립 버튼으로 잡아 모두 닫으면\n테이프가 자동으로 붙어 포장돼요.",
+                left = Part.Grip, right = Part.Grip, hint = "그립으로 날개 2장 닫기",
                 target = OpenBox,
                 done = () => AnyBox(b => b.Sealed),
             });
@@ -398,7 +398,7 @@ public class DrivingTutorial : MonoBehaviour
 
     void Update()
     {
-        if (car == null) car = FindFirstObjectByType<CarDrive>();
+        if (car == null) car = FindAnyObjectByType<CarDrive>();
         if (car != null)
         {
             traveled += Mathf.Abs(car.speed) * Time.deltaTime;
@@ -755,7 +755,7 @@ public class DrivingTutorial : MonoBehaviour
     Camera ViewCam()
     {
         if (viewCam != null && viewCam.isActiveAndEnabled) return viewCam;
-        var origin = FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+        var origin = FindAnyObjectByType<Unity.XR.CoreUtils.XROrigin>();
         viewCam = origin != null && origin.Camera != null ? origin.Camera : Camera.main;
         return viewCam;
     }

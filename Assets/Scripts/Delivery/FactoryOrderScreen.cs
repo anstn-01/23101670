@@ -1,6 +1,7 @@
 // 공장 주문 화면: 빨간 버튼 옆 벽에 붙는 큰 화면. 이번 배송지에 택배를 몇 개 만들어야 하는지와 진행 상황을 보여줍니다.
 // - Tools > 택배 배달 > 8. 빨간 버튼 옆에 주문 화면 놓기 로 만들어지고, 위치는 에디터에서 옮길 수 있습니다.
 // - 화면 내용은 실행 중에 DeliveryManager 정보를 읽어서 자동으로 바뀝니다. (에디터에선 하늘색 사각형으로 자리만 보임)
+// - 맨 아래 줄: 다음 목표(그다음 배송지)에 필요한 택배 개수. 함께 실어 가면 공장에 들르지 않고 이어서 배달할 수 있음
 using UnityEngine;
 
 public class FactoryOrderScreen : MonoBehaviour
@@ -9,14 +10,14 @@ public class FactoryOrderScreen : MonoBehaviour
     public Vector2 screenSize = new Vector2(0.9f, 0.56f);
     public DeliveryManager manager;
 
-    TextMesh header, dest, bigCount, list, status;
+    TextMesh header, dest, bigCount, list, status, nextGoal;
     bool glowPulse;
     Material frameMat, glowMat;
     static readonly Color Cyan = new Color(0.45f, 0.9f, 1f), Green = new Color(0.4f, 1f, 0.55f), Dim = new Color(0.55f, 0.6f, 0.65f);
 
     void Start()
     {
-        if (manager == null) manager = FindFirstObjectByType<DeliveryManager>();
+        if (manager == null) manager = FindAnyObjectByType<DeliveryManager>();
         Build();
     }
 
@@ -44,7 +45,10 @@ public class FactoryOrderScreen : MonoBehaviour
         dest = Text("Dest", font, new Vector3(-w * 0.5f + 0.03f, h * 0.5f - 0.14f, -0.001f), 0.0055f * k, Color.white, TextAnchor.MiddleLeft);
         bigCount = Text("Count", font, new Vector3(-w * 0.5f + 0.03f, -0.04f, -0.001f), 0.0145f * k, Color.white, TextAnchor.MiddleLeft);
         list = Text("List", font, new Vector3(w * 0.02f, 0.07f, -0.001f), 0.0046f * k, Color.white, TextAnchor.UpperLeft);
-        status = Text("Status", font, new Vector3(-w * 0.5f + 0.03f, -h * 0.5f + 0.045f, -0.001f), 0.0046f * k, Dim, TextAnchor.MiddleLeft);
+        status = Text("Status", font, new Vector3(-w * 0.5f + 0.03f, -h * 0.5f + 0.11f, -0.001f), 0.0046f * k, Dim, TextAnchor.MiddleLeft);
+        // 맨 아래: 다음 목표 택배 개수 (구분선 + 한 줄)
+        Box("NextDivider", new Vector3(0f, -h * 0.5f + 0.078f, 0.001f), new Vector3(w - 0.04f, 0.003f, 0.002f), Unlit(new Color(0.15f, 0.3f, 0.38f)));
+        nextGoal = Text("NextGoal", font, new Vector3(-w * 0.5f + 0.03f, -h * 0.5f + 0.042f, -0.001f), 0.0048f * k, Cyan, TextAnchor.MiddleLeft);
         header.text = "택배 주문 현황";
     }
 
@@ -57,6 +61,9 @@ public class FactoryOrderScreen : MonoBehaviour
         nextUpdate = Time.time + 0.2f;
         glowPulse = false;
         var o = manager.GetOrderInfo();
+        nextGoal.text = o.phase == DeliveryManager.Phase.Done ? ""
+            : o.nextNumber > 0 ? "다음 목표 ▶ " + o.nextNumber + "번 배송지  택배 " + o.nextNeed + "개"
+            : "다음 목표 ▶ 없음 (마지막 배송지)";
 
         if (o.phase == DeliveryManager.Phase.Done)
         {
@@ -66,6 +73,19 @@ public class FactoryOrderScreen : MonoBehaviour
             list.text = "";
             status.text = "모든 배송지에 배달했어요";
             SetGlow(Green);
+            return;
+        }
+
+        if (o.destNumber == 0)
+        {
+            // 마지막 배송지까지 끝내고 공장으로 돌아오는 중
+            dest.text = "마지막 배송지 배달 완료";
+            bigCount.text = "복귀 중";
+            bigCount.color = Dim;
+            list.text = "";
+            status.text = "공장 노란 구역에 차를 세우면 끝!";
+            status.color = Dim;
+            SetGlow(Dim);
             return;
         }
 

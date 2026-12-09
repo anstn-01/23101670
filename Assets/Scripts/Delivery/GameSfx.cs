@@ -43,7 +43,7 @@ public class GameSfx : MonoBehaviour
 
     void Start()
     {
-        if (FindFirstObjectByType<AudioListener>() == null)
+        if (FindAnyObjectByType<AudioListener>() == null)
             Debug.LogWarning("[GameSfx] 씬에 AudioListener 가 없어서 소리가 안 들려요. Main Camera 에 Audio Listener 를 붙이세요.");
         Debug.Log("[GameSfx] 효과음 시작 (출력 장치: " + AudioSettings.driverCapabilities + ", 샘플레이트 " + AudioSettings.outputSampleRate + ")");
         PlayChime(); // 시작 알림음 = 소리 나오는지 확인용

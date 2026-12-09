@@ -1,6 +1,8 @@
 // 택배 배달 순서 진행 + AI 안경 안내 UI.
-// 공장 준비(포장 → 트럭에 싣기 → 운전석 탑승) → 1번 배송지 도착 → 택배를 구역 바닥에 내려놓기 → 공장 복귀
-//   → 준비 → 2번 → 공장 → … → 5번 → 공장 → 완료
+// 공장 준비(포장 → 트럭에 싣기 → 운전석 탑승) → 1번 배송지 도착 → 택배를 구역 바닥에 내려놓기
+//   → 트럭에 다음 배송지 개수만큼 택배가 남아 있으면 공장에 들르지 않고 바로 2번으로
+//   → 모자라면 공장 복귀 → 준비 → 2번 → … → 5번 → 공장 → 완료
+// - 공장에서 택배를 여러 배송지 몫만큼 한꺼번에 실어 두면 여러 곳을 연달아 배달할 수 있습니다.
 // - 차(CarDrive)가 목표 구역 안에서 거의 멈추면 "도착" 으로 봅니다.
 // - 지금 목표인 구역만 보이고, 나머지 구역/표시는 숨겨집니다.
 // - 안내 UI 는 AI 안경(AIGlasses)을 착용해야 보입니다. (씬에 안경이 없으면 처음부터 보임)
@@ -85,6 +87,7 @@ public class DeliveryManager : MonoBehaviour
     public struct OrderInfo
     {
         public int step, total, destNumber, need, made, sealedCount, loaded, placed;
+        public int nextNumber, nextNeed;   // 그다음 배송지 번호와 필요한 택배 개수 (없으면 0)
         public bool seated;
         public Phase phase;
     }
@@ -93,10 +96,14 @@ public class DeliveryManager : MonoBehaviour
     {
         if (Time.time >= nextCount) { nextCount = Time.time + 0.25f; CheckPrepare(); }
         var cur = Current;
+        int ni = index + 1;
+        var next = ni < destinations.Length ? destinations[ni] : null;
         return new OrderInfo
         {
             step = Mathf.Min(index + 1, destinations.Length), total = destinations.Length,
             destNumber = cur != null ? cur.number : 0, need = Need,
+            nextNumber = next != null ? next.number : 0,
+            nextNeed = next != null && ni < parcelsNeeded.Length ? parcelsNeeded[ni] : 0,
             made = boxCount, sealedCount = sealedCount, loaded = loadedCount, placed = placedCount,
             seated = seated, phase = phase,
         };
@@ -106,7 +113,7 @@ public class DeliveryManager : MonoBehaviour
 
     void Start()
     {
-        if (car == null) car = FindFirstObjectByType<CarDrive>();
+        if (car == null) car = FindAnyObjectByType<CarDrive>();
         if (navigator == null) navigator = GetComponent<DeliveryNavigator>();
         if (navigator != null && navigator.from == null && car != null) navigator.from = car.transform;
         if (showGlassesUI) BuildHud();
@@ -131,7 +138,7 @@ public class DeliveryManager : MonoBehaviour
         if (car == null && Time.time >= nextCarSearch)
         {
             nextCarSearch = Time.time + 1f;
-            car = FindFirstObjectByType<CarDrive>();
+            car = FindAnyObjectByType<CarDrive>();
             if (car != null && navigator != null && navigator.from == null) navigator.from = car.transform;
         }
 
@@ -172,12 +179,7 @@ public class DeliveryManager : MonoBehaviour
                     if (lockDeliveredBox) LockBox(box);
                     if (removeDeliveredBox) StartCoroutine(RemoveBox(box));
                     placedCount++;
-                    if (placedCount >= Need)
-                    {
-                        onDelivered?.Invoke(Current.number);
-                        Flash(Current.DisplayName + " 배달 완료! (" + placedCount + "개)");
-                        SetPhase(Phase.ToFactory);
-                    }
+                    if (placedCount >= Need) CompleteDelivery();
                     else
                     {
                         GameSfx.PlayButton(box.transform.position);
@@ -189,7 +191,6 @@ public class DeliveryManager : MonoBehaviour
             case Phase.ToFactory:
                 if (CarStoppedIn(factory))
                 {
-                    index++;
                     if (index >= destinations.Length)
                     {
                         SetPhase(Phase.Done);
@@ -205,6 +206,33 @@ public class DeliveryManager : MonoBehaviour
                 break;
         }
         UpdateHud();
+    }
+
+    // 지금 배송지 배달 끝 → 다음 배송지로 넘어감.
+    // 트럭에 다음 배송지 개수만큼 택배가 실려 있으면 공장에 들르지 않고 바로 출발, 모자라면 공장으로
+    void CompleteDelivery()
+    {
+        var done = Current;
+        if (done != null) onDelivered?.Invoke(done.number);
+        string doneName = done != null ? done.DisplayName : "배송지";
+        index++;
+        if (index >= destinations.Length)
+        {
+            Flash(doneName + " 배달 완료! 공장으로 돌아가세요");
+            SetPhase(Phase.ToFactory);
+            return;
+        }
+        CheckPrepare();
+        if (!requireLoadedParcel || loadedCount >= Need)
+        {
+            Flash(doneName + " 완료! 바로 " + Current.DisplayName + "로 (택배 " + Need + "개)");
+            SetPhase(Phase.ToDestination);
+        }
+        else
+        {
+            Flash(doneName + " 완료! 택배가 부족해요 (" + loadedCount + "/" + Need + ") 공장으로");
+            SetPhase(Phase.ToFactory);
+        }
     }
 
     void SetPhase(Phase p)
@@ -280,9 +308,8 @@ public class DeliveryManager : MonoBehaviour
         {
             case Phase.Prepare: SetPhase(Phase.ToDestination); break;
             case Phase.ToDestination: SetPhase(Phase.PlaceParcel); break;
-            case Phase.PlaceParcel: SetPhase(Phase.ToFactory); break;
+            case Phase.PlaceParcel: CompleteDelivery(); break;
             case Phase.ToFactory:
-                index++;
                 SetPhase(index >= destinations.Length ? Phase.Done : requireLoadedParcel ? Phase.Prepare : Phase.ToDestination);
                 break;
         }
@@ -323,8 +350,8 @@ public class DeliveryManager : MonoBehaviour
                 break;
             case Phase.ToFactory:
                 target = factory;
-                title = step + "공장으로 복귀  " + dist;
-                info = "노란 구역에 차를 세우세요";
+                title = "공장으로 복귀  " + dist;
+                info = index < total ? "다음: " + Current.DisplayName + " 택배 " + Need + "개 준비" : "노란 구역에 차를 세우세요";
                 break;
             default:
                 title = "모든 배달 완료!";
@@ -362,7 +389,7 @@ public class DeliveryManager : MonoBehaviour
                 sb.Append("택배를 하늘색 구역 바닥에 놓기");
                 break;
             case Phase.ToFactory:
-                sb.AppendLine("[" + (index + 1) + "/" + total + "] 배달 완료!");
+                sb.AppendLine("[" + Mathf.Min(index, total) + "/" + total + "] 배달 완료!");
                 sb.AppendLine("공장으로 돌아가세요 (노란 구역)");
                 sb.Append(dist);
                 break;

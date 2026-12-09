@@ -1,5 +1,6 @@
 // 택배 상자(BoxSlot) 잡기 보정. (실행하면 자동으로 켜짐, 씬에 배치할 필요 없음)
-// - 상자는 원래처럼 레이로 멀리서도 잡을 수 있고, 잡으면 컨트롤러 가까이로 끌려옴
+// - 상자는 원래처럼 레이로 멀리서도 잡을 수 있고, 잡으면 컨트롤러 앞으로 끌려옴
+//   (컨트롤러에 딱 붙지 않고 holdDistance 만큼 앞에 떨어진 채로 들림)
 // - 상자를 가리키거나 잡고 있는 손은 "조이스틱으로 물건 밀고 당기기"를 잠시 꺼서, 상자를 든 채로 이동/회전 가능
 //   (XRI 기본은 레이로 잡은 동안 그 손의 이동/회전을 꺼버림). 상자에서 손을 떼면 원래대로 돌아감
 // - 다른 물건/안경 등은 원래 설정 그대로
@@ -13,6 +14,8 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 public class GrabHoldFix : MonoBehaviour
 {
     static GrabHoldFix instance;
+    [Tooltip("상자를 잡았을 때 컨트롤러와 상자 사이 거리 (m)")]
+    public static float holdDistance = 0.2f;
     readonly HashSet<XRGrabInteractable> boxes = new HashSet<XRGrabInteractable>();
     readonly Dictionary<object, bool> engaged = new Dictionary<object, bool>(); // 인터랙터 → 원래 조작 설정
     readonly List<object> tmp = new List<object>();
@@ -41,6 +44,7 @@ public class GrabHoldFix : MonoBehaviour
                 SetEnum(g, "farAttachMode", "Near");          // 레이로 잡아도 손 가까이로
                 g.hoverEntered.AddListener(a => Engage(a.interactorObject));
                 g.selectEntered.AddListener(a => Engage(a.interactorObject));
+                g.selectEntered.AddListener(a => KeepDistance(g, a.interactorObject));
             }
             boxes.RemoveWhere(x => x == null);
         }
@@ -63,6 +67,17 @@ public class GrabHoldFix : MonoBehaviour
         if (original == null) return;
         engaged[interactor] = original.Value;
         SetManipulation(interactor, false);
+    }
+
+    // 잡은 지점(상자 쪽 잡기 기준점)을 손 쪽으로 holdDistance 만큼 옮김
+    // → 그 기준점이 컨트롤러에 맞춰지므로 상자는 컨트롤러 앞쪽으로 그만큼 떨어져서 들림
+    static void KeepDistance(XRGrabInteractable g, IXRSelectInteractor interactor)
+    {
+        if (g == null || interactor == null || holdDistance <= 0f) return;
+        var objAttach = g.GetAttachTransform(interactor);
+        var handAttach = interactor.GetAttachTransform(g);
+        if (objAttach == null || handAttach == null || objAttach == g.transform) return;
+        objAttach.position -= handAttach.forward * holdDistance;
     }
 
     bool StillOnBox(object interactor)

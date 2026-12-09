@@ -292,7 +292,7 @@ public class CarNavDisplay : MonoBehaviour
         mapCam.orthographic = true;
         mapCam.orthographicSize = mapRange;
         mapCam.targetTexture = rt;
-        mapCam.stereoTargetEye = StereoTargetEyeMask.None;   // VR 눈에 그리지 않음
+        // targetTexture 가 있는 카메라는 URP에서 VR 눈에 그려지지 않음 (stereoTargetEye 는 내장 렌더러 전용이라 쓰지 않음)
         mapCam.clearFlags = CameraClearFlags.SolidColor;
         mapCam.backgroundColor = new Color(0.05f, 0.07f, 0.1f);
         mapCam.cullingMask = ~((1 << 2) | (1 << 5));           // 플레이어(Ignore Raycast), UI 제외
