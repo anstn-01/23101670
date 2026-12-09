@@ -101,7 +101,7 @@ public static class ParkingFactoryBuilder
         if (car != null) target = car.transform.position;
         else
         {
-            var origin = Object.FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+            var origin = Object.FindAnyObjectByType<Unity.XR.CoreUtils.XROrigin>();
             if (origin != null) target = origin.transform.position;
         }
         Vector3 toT = Vector3.ProjectOnPlane(target - planeCenter, Vector3.up);

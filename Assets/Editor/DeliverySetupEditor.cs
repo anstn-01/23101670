@@ -16,7 +16,7 @@ public static class DeliverySetupEditor
     [MenuItem(Menu + "1. 배달 시스템 만들기")]
     static void Create()
     {
-        var existing = Object.FindFirstObjectByType<DeliveryManager>();
+        var existing = Object.FindAnyObjectByType<DeliveryManager>();
         if (existing != null)
         {
             Selection.activeObject = existing.gameObject;
@@ -24,7 +24,7 @@ public static class DeliverySetupEditor
             return;
         }
 
-        var car = Object.FindFirstObjectByType<CarDrive>();
+        var car = Object.FindAnyObjectByType<CarDrive>();
         Vector3 basePos = car != null ? car.transform.position : Vector3.zero;
 
         var root = new GameObject("DeliverySystem");
@@ -73,7 +73,7 @@ public static class DeliverySetupEditor
     [MenuItem(Menu + "2. 내비게이션 길 굽기")]
     static void Bake()
     {
-        var nav = Object.FindFirstObjectByType<DeliveryNavigator>();
+        var nav = Object.FindAnyObjectByType<DeliveryNavigator>();
         if (nav == null) { EditorUtility.DisplayDialog("택배 배달", "먼저 '1. 배달 시스템 만들기' 를 실행하세요.", "확인"); return; }
 
         // 예전 방식(NavMeshSurface)이 붙어 있으면 제거
@@ -150,7 +150,7 @@ public static class DeliverySetupEditor
     [MenuItem(Menu + "4. 구역을 지도 표시 위치로 옮기기")]
     static void PlaceOnMap()
     {
-        var mgr = Object.FindFirstObjectByType<DeliveryManager>();
+        var mgr = Object.FindAnyObjectByType<DeliveryManager>();
         if (mgr == null) return;
         for (int i = 0; i < mgr.destinations.Length && i < MapSpots.Length; i++)
         {
@@ -175,10 +175,10 @@ public static class DeliverySetupEditor
     [MenuItem(Menu + "5. 시작 방에 AI 안경 놓기")]
     static void PlaceGlasses()
     {
-        var old = Object.FindFirstObjectByType<AIGlasses>();
+        var old = Object.FindAnyObjectByType<AIGlasses>();
         if (old != null) { Selection.activeObject = old.gameObject; EditorUtility.DisplayDialog("택배 배달", "AI 안경이 이미 씬에 있어요.", "확인"); return; }
 
-        var origin = Object.FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+        var origin = Object.FindAnyObjectByType<Unity.XR.CoreUtils.XROrigin>();
         Vector3 basePos = origin != null ? origin.transform.position : Vector3.zero;
         Vector3 fwd = origin != null ? Vector3.ProjectOnPlane(origin.transform.forward, Vector3.up).normalized : Vector3.forward;
         if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
@@ -216,7 +216,7 @@ public static class DeliverySetupEditor
     [MenuItem(Menu + "6. AI 안경을 책상 위로 옮기기")]
     static void GlassesToDesk()
     {
-        var glasses = Object.FindFirstObjectByType<AIGlasses>();
+        var glasses = Object.FindAnyObjectByType<AIGlasses>();
         if (glasses == null) { EditorUtility.DisplayDialog("택배 배달", "먼저 '5. 시작 방에 AI 안경 놓기' 를 실행하세요.", "확인"); return; }
         var lamp = GameObject.Find("Desk Lamp Light");
         var room = GameObject.Find("Room");
@@ -342,9 +342,9 @@ public static class DeliverySetupEditor
     [MenuItem(Menu + "8. 빨간 버튼 옆에 주문 화면 놓기")]
     static void PlaceOrderScreen()
     {
-        var btn = Object.FindFirstObjectByType<RedPushButton>();
+        var btn = Object.FindAnyObjectByType<RedPushButton>();
         if (btn == null) { EditorUtility.DisplayDialog("택배 배달", "빨간 버튼(RedPushButton)을 찾지 못했어요.", "확인"); return; }
-        var screen = Object.FindFirstObjectByType<FactoryOrderScreen>();
+        var screen = Object.FindAnyObjectByType<FactoryOrderScreen>();
         if (screen == null)
         {
             var go = new GameObject("OrderScreen");
@@ -362,7 +362,7 @@ public static class DeliverySetupEditor
         Undo.RecordObject(screen.transform, "Order Screen");
         screen.transform.position = pos;
         screen.transform.rotation = Quaternion.LookRotation(-outDir, Vector3.up);
-        screen.manager = Object.FindFirstObjectByType<DeliveryManager>();
+        screen.manager = Object.FindAnyObjectByType<DeliveryManager>();
         Selection.activeObject = screen.gameObject;
         EditorSceneManager.MarkSceneDirty(screen.gameObject.scene);
         Debug.Log("[택배 배달] 빨간 버튼 옆에 주문 화면을 놓았어요. 위치는 OrderScreen 을 옮겨서 조절할 수 있어요.");
