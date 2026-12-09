@@ -23,6 +23,7 @@ public class RedPushButton : MonoBehaviour
     {
         if (Time.time - last < cooldown) return;
         last = Time.time;
+        GameSfx.PlayButton(transform.position);
         if (target) target.SpawnBox();
         StopAllCoroutines();
         StartCoroutine(Anim());

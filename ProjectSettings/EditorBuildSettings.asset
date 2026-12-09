@@ -5,6 +5,15 @@ EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Scenes:
+  - enabled: 1
+    path: "Assets/\uBA54\uC26C/\uB3C4\uC2DC/Demo City By Versatile Studio/Scenes/MainMenu.unity"
+    guid: ed8a8fbe599c3ab47bb630113a489f92
+  - enabled: 1
+    path: "Assets/\uBA54\uC26C/\uB3C4\uC2DC/Demo City By Versatile Studio/Scenes/Tutorial.unity"
+    guid: de5a2c699c5762d46bd47fd6ccdeb048
+  - enabled: 1
+    path: "Assets/\uBA54\uC26C/\uB3C4\uC2DC/Demo City By Versatile Studio/Scenes/demo_city_night.unity"
+    guid: 3dd6985d248a2724291b46a30456112a
   - enabled: 0
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05

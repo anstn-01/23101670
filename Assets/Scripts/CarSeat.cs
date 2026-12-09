@@ -94,14 +94,78 @@ public class CarSeat : MonoBehaviour
         ccWasEnabled = cc != null && cc.enabled;
         if (ccWasEnabled) cc.enabled = false;
 
-        // 눈 위치/방향으로 이동
-        origin.MatchOriginUpCameraForward(eyePoint.up, eyePoint.forward);
-        origin.MoveCameraToWorldLocation(eyePoint.position);
+        // 눈 위치로 이동 + 시선을 차 전방으로 (이후에는 자유롭게 둘러볼 수 있음)
+        FaceCarForward();
         lastSeatForward = Vector3.ProjectOnPlane(eyePoint.forward, Vector3.up);
         IsSeated = true;
+        StopAllCoroutines();
+        StartCoroutine(FaceForwardAgain());
 
         // 탑승하면 문 닫기
         if (closeDoorOnEnter && door != null) door.Close();
+    }
+
+    // 차 앞 방향 (CarDrive 가 바퀴 위치로 계산한 실제 전방, 없으면 눈 위치 방향)
+    Vector3 CarForward()
+    {
+        var drive = GetComponentInParent<CarDrive>();
+        if (drive == null && door != null) drive = door.GetComponentInParent<CarDrive>();
+        Vector3 f = drive != null ? drive.WorldForward : Vector3.ProjectOnPlane(eyePoint.forward, Vector3.up).normalized;
+        if (f.sqrMagnitude < 1e-6f) f = Vector3.forward;
+        // 운전대가 있으면 "눈 → 운전대 가운데" 방향을 정면으로 (운전석에서 똑바로 앞을 보는 방향)
+        if (drive != null && drive.steeringWheel != null)
+        {
+            Vector3 w = Vector3.ProjectOnPlane(WheelCenter(drive.steeringWheel.transform) - eyePoint.position, Vector3.up);
+            if (w.magnitude > 0.1f && Vector3.Angle(w, f) < 20f) f = w.normalized;
+        }
+        return f;
+    }
+
+    static Vector3 WheelCenter(Transform wheel)
+    {
+        var r = wheel.GetComponentInChildren<Renderer>();
+        return r != null ? r.bounds.center : wheel.position;
+    }
+
+    // 머리가 수평으로 바라보는 방향. 좌석을 잡으려고 아래를 내려다보면 forward 를 수평으로 투영한 값이
+    // 엉뚱한 방향이 되므로, 고개를 숙였을 땐 카메라 위쪽(up) 방향으로 얼굴 방향을 계산함
+    static Vector3 HeadYawForward(Transform cam)
+    {
+        Vector3 f = cam.forward;
+        Vector3 dir = Mathf.Abs(f.y) < 0.7f ? f : (f.y < 0f ? cam.up : -cam.up);
+        dir = Vector3.ProjectOnPlane(dir, Vector3.up);
+        if (dir.sqrMagnitude < 1e-4f) dir = Vector3.ProjectOnPlane(f + cam.up, Vector3.up);
+        return dir.normalized;
+    }
+
+    void FaceCarForward()
+    {
+        if (origin == null || eyePoint == null || origin.Camera == null) return;
+        Vector3 head = HeadYawForward(origin.Camera.transform);
+        float yaw = Vector3.SignedAngle(head, CarForward(), Vector3.up);
+        origin.RotateAroundCameraUsingOriginUp(yaw);
+        origin.MoveCameraToWorldLocation(eyePoint.position);
+    }
+
+    // 탑승하자마자 한 번 맞추고, 플레이어가 고개를 들어 정면 높이를 처음 바라보는 순간 한 번 더 맞춤.
+    // (그 순간 보고 있는 방향 = 차 정면). 그 뒤로는 자유롭게 둘러볼 수 있음
+    System.Collections.IEnumerator FaceForwardAgain()
+    {
+        yield return null;
+        if (IsSeated) { FaceCarForward(); lastSeatForward = Vector3.ProjectOnPlane(eyePoint.forward, Vector3.up); }
+        float until = Time.time + 3f;
+        while (IsSeated && Time.time < until)
+        {
+            var cam = origin != null && origin.Camera != null ? origin.Camera.transform : null;
+            if (cam != null && Mathf.Abs(cam.forward.y) < 0.35f)   // 고개를 들었음 (수평 근처)
+            {
+                FaceCarForward();
+                lastSeatForward = Vector3.ProjectOnPlane(eyePoint.forward, Vector3.up);
+                yield break;
+            }
+            yield return null;
+        }
+        if (IsSeated) { FaceCarForward(); lastSeatForward = Vector3.ProjectOnPlane(eyePoint.forward, Vector3.up); }
     }
 
     [ContextMenu("Exit (하차)")]

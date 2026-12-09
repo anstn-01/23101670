@@ -23,6 +23,14 @@ public class BoxSlot : MonoBehaviour
     public float autoSealDelay = 0.3f;
     public bool Sealed { get; private set; }
     internal bool IsLoadedOnPickup => cargoBed != null;
+    // 포장(테이프 감기 완료)된 상자를 지금 손에 들고 있는지 (짐칸 안내 표시용)
+    internal bool IsCarriedSealed => tapeWrapComplete && ((cargoGrab != null && cargoGrab.isSelected) || DemoCarried(this));
+#if UNITY_EDITOR
+    static BoxSlot demoCarried;   // 에디터 자동 시연(TutorialPackingDemo)에서 손 대신 들고 있는 상자
+    static bool DemoCarried(BoxSlot b) => demoCarried == b;
+#else
+    static bool DemoCarried(BoxSlot b) => false;
+#endif
 
     class Content
     {
@@ -33,6 +41,10 @@ public class BoxSlot : MonoBehaviour
     readonly List<(Rigidbody rb, Component grab, Collider[] cols)> outside = new List<(Rigidbody, Component, Collider[])>();
     Collider[] boxCols;
     bool scanner;
+
+    // 씬에 있는 상자 목록 (매 프레임 FindObjectsByType 로 찾지 않도록)
+    public static readonly List<BoxSlot> All = new List<BoxSlot>();
+    internal bool IsScanner => scanner;
     bool tapeWrapComplete;
     float closedSince = -1f;
     Rigidbody cargoBody;
@@ -50,11 +62,13 @@ public class BoxSlot : MonoBehaviour
     {
         var go = new GameObject("BoxSlotScanner");
         go.hideFlags = HideFlags.HideInHierarchy;
+        DontDestroyOnLoad(go);   // 메뉴/튜토리얼에서 도시로 씬이 바뀌어도 계속 상자를 감지
         go.AddComponent<BoxSlot>().scanner = true;
     }
 
     void OnEnable()
     {
+        if (!All.Contains(this)) All.Add(this);
         if (!TryGetComponent(out cargoGrab) || !TryGetComponent(out cargoBody)) return;
         cargoGrab.selectEntered.AddListener(OnCargoGrabbed);
         cargoGrab.selectExited.AddListener(OnCargoReleased);
@@ -62,6 +76,7 @@ public class BoxSlot : MonoBehaviour
 
     void OnDisable()
     {
+        All.Remove(this);
         if (cargoGrab == null) return;
         cargoGrab.selectEntered.RemoveListener(OnCargoGrabbed);
         cargoGrab.selectExited.RemoveListener(OnCargoReleased);
@@ -130,17 +145,23 @@ public class BoxSlot : MonoBehaviour
         if (!Sealed) CheckAutoSeal();
     }
 
+    // 컨베이어가 새로 내보낸 상자에만 붙임 (예전엔 0.2초마다 씬 전체 Rigidbody 를 뒤져서 주기적으로 끊김이 생겼음)
+    BoxConveyor scanConv;
+    float nextConvSearch;
     void Scan()
     {
-        if (Time.time < nextScan) return;
-        nextScan = Time.time + 0.2f;
-        var conv = FindFirstObjectByType<BoxConveyor>();
-        foreach (var rb in FindObjectsByType<Rigidbody>(FindObjectsSortMode.None))
+        if (scanConv == null)
         {
-            if (rb.name != "CardboardBox" || rb.GetComponent<BoxSlot>() != null) continue;
-            var s = rb.gameObject.AddComponent<BoxSlot>();
-            if (conv != null) s.boxSize = conv.boxSize;
+            if (Time.time < nextConvSearch) return;
+            nextConvSearch = Time.time + 5f;
+            scanConv = FindFirstObjectByType<BoxConveyor>();
+            if (scanConv == null) return;
         }
+        var box = scanConv.LastBox;
+        if (box == null || box.name != "CardboardBox" || box.GetComponent<BoxSlot>() != null) return;
+        if (box.GetComponent<Rigidbody>() == null) return;
+        var s = box.gameObject.AddComponent<BoxSlot>();
+        s.boxSize = scanConv.boxSize;
     }
 
     // ---------- 넣기 ----------
@@ -207,6 +228,9 @@ public class BoxSlot : MonoBehaviour
         SetIgnore(item.cols, true);
         t.SetParent(transform, true);
         contents.Add(item);
+        // 상자 안에 들어간 물건은 다시 잡을 수 없게 (손이 상자를 잡도록 물건 콜라이더도 끔)
+        if (grab is Behaviour gb) gb.enabled = false;
+        foreach (var col in item.cols) if (col != null) col.enabled = false;
 
         Vector3 targetCenter = new Vector3(0, floorY + fill + item.height * 0.5f, 0);
         Vector3 targetScale = item.origScale * k0;

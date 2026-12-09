@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// 픽업차량에 붙이는 스크립트. 운전석(CarSeat)에 앉아 있을 때만 차가 "전진"만 합니다. 후진은 없습니다.
-// 가속: 왼쪽/오른쪽 조이스틱을 앞으로, 오른쪽 트리거, 또는 키보드 ↑ / W (에디터 테스트용)
+// 픽업차량에 붙이는 스크립트. 운전석(CarSeat)에 앉아 있을 때만 움직입니다.
+// 전진: 왼쪽/오른쪽 조이스틱을 앞으로, 오른쪽 트리거, 또는 키보드 ↑ / W (에디터 테스트용)
+// 후진: 조이스틱을 뒤로 당기기, 또는 키보드 ↓ / S (앞으로 가는 중에 당기면 먼저 감속 후 후진)
 // 방향: 운전대(SteeringWheel)를 돌린 방향으로 앞바퀴가 꺾이고, 그 방향으로 차가 앞으로 나아갑니다.
 //
 // 물리:
@@ -23,7 +24,9 @@ public class CarDrive : MonoBehaviour
 
     [Header("주행")]
     [Tooltip("최고 속도 (m/s)")]
-    public float maxSpeed = 8f;
+    public float maxSpeed = 15f;
+    [Tooltip("후진 최고 속도 (m/s)")]
+    public float maxReverseSpeed = 3f;
     [Tooltip("가속도 (m/s²)")]
     public float acceleration = 3f;
     [Tooltip("입력을 놓았을 때 감속도 (m/s²)")]
@@ -48,7 +51,7 @@ public class CarDrive : MonoBehaviour
     public LayerMask collisionLayers = ~0;
 
     [Header("상태 (읽기용)")]
-    [Tooltip("현재 속도 (m/s, 항상 0 이상 = 전진만)")]
+    [Tooltip("현재 속도 (m/s, + 전진 / - 후진)")]
     public float speed;
     [Tooltip("현재 앞바퀴 각도 (+ = 오른쪽)")]
     public float steerAngle;
@@ -65,7 +68,10 @@ public class CarDrive : MonoBehaviour
     Vector3[] wheelLocal = new Vector3[0]; // FL, FR, BL, BR 중심 (차 로컬)
     Vector3 boxCenterLocal, boxHalfLocal;   // 충돌용 차체 상자 (차 로컬)
     Rigidbody rb;
-    InputAction stickAction, throttleAction;
+    InputAction stickAction, throttleAction, reverseKeyAction;
+
+    // 차의 앞 방향 (월드, 수평)
+    public Vector3 WorldForward => Vector3.ProjectOnPlane(transform.rotation * forwardLocal, Vector3.up).normalized;
     float input;
     readonly RaycastHit[] hits = new RaycastHit[64];
     readonly Collider[] overlaps = new Collider[64];
@@ -147,13 +153,18 @@ public class CarDrive : MonoBehaviour
         rb.interpolation = RigidbodyInterpolation.Interpolate;
 
         stickAction = new InputAction("Car Stick", InputActionType.Value, expectedControlType: "Vector2");
-        stickAction.AddBinding("<XRController>{LeftHand}/{Primary2DAxis}");
-        stickAction.AddBinding("<XRController>{RightHand}/{Primary2DAxis}");
+        // 조이스틱 데드존: 손을 떼도 스틱이 살짝 기울어 있는 값(드리프트) 때문에 차가 혼자 움직이지 않게
+        stickAction.AddBinding("<XRController>{LeftHand}/{Primary2DAxis}").WithProcessor("stickDeadzone(min=0.25,max=0.95)");
+        stickAction.AddBinding("<XRController>{RightHand}/{Primary2DAxis}").WithProcessor("stickDeadzone(min=0.25,max=0.95)");
 
         throttleAction = new InputAction("Car Throttle", InputActionType.Value, expectedControlType: "Axis");
-        throttleAction.AddBinding("<XRController>{RightHand}/{Trigger}");
+        throttleAction.AddBinding("<XRController>{RightHand}/{Trigger}").WithProcessor("axisDeadzone(min=0.1,max=1)");
         throttleAction.AddBinding("<Keyboard>/upArrow");
         throttleAction.AddBinding("<Keyboard>/w");
+
+        reverseKeyAction = new InputAction("Car Reverse Key", InputActionType.Value, expectedControlType: "Axis");
+        reverseKeyAction.AddBinding("<Keyboard>/downArrow");
+        reverseKeyAction.AddBinding("<Keyboard>/s");
 
         Debug.Log($"[CarDrive] wheelBase={wheelBase:F2} wheelRadius={wheelRadius:F2} wheels={wheelLocal.Length} box center={boxCenterLocal} half={boxHalfLocal}");
     }
@@ -198,17 +209,21 @@ public class CarDrive : MonoBehaviour
         boxHalfLocal = (max - min) * 0.5f;
     }
 
-    void OnEnable() { stickAction.Enable(); throttleAction.Enable(); }
-    void OnDisable() { stickAction.Disable(); throttleAction.Disable(); speed = 0f; }
-    void OnDestroy() { stickAction.Dispose(); throttleAction.Dispose(); }
+    void OnEnable() { stickAction.Enable(); throttleAction.Enable(); reverseKeyAction.Enable(); }
+    void OnDisable() { stickAction.Disable(); throttleAction.Disable(); reverseKeyAction.Disable(); speed = 0f; }
+    void OnDestroy() { stickAction.Dispose(); throttleAction.Dispose(); reverseKeyAction.Dispose(); }
 
     void Update()
     {
         input = 0f;
         if (seat != null && seat.IsSeated)
         {
-            // 앞으로 미는 값만 사용 (뒤로 당기는 값은 무시 → 후진 없음)
-            input = Mathf.Clamp01(Mathf.Max(stickAction.ReadValue<Vector2>().y, throttleAction.ReadValue<float>()));
+            // 앞(+) / 뒤(-) 입력. 조이스틱은 앞뒤 모두, 트리거/W 는 전진, S 는 후진
+            float stick = stickAction.ReadValue<Vector2>().y;
+            float fwd = Mathf.Max(Mathf.Max(stick, 0f), throttleAction.ReadValue<float>());
+            float back = Mathf.Max(Mathf.Max(-stick, 0f), reverseKeyAction.ReadValue<float>());
+            input = Mathf.Clamp(fwd - back, -1f, 1f);
+            if (Mathf.Abs(input) < 0.15f) input = 0f;
         }
 
         steerAngle = steeringWheel != null ? steeringWheel.Normalized * maxSteerAngle : 0f;
@@ -222,18 +237,19 @@ public class CarDrive : MonoBehaviour
         // 공중에서는 가속/감속하지 않음 (관성 유지)
         if (grounded)
         {
-            if (input > 0.05f) speed = Mathf.MoveTowards(speed, maxSpeed * input, acceleration * dt);
+            if (input > 0.05f) speed = Mathf.MoveTowards(speed, maxSpeed * input, (speed < 0f ? deceleration : acceleration) * dt);
+            else if (input < -0.05f) speed = Mathf.MoveTowards(speed, maxReverseSpeed * input, (speed > 0f ? deceleration : acceleration) * dt);
             else speed = Mathf.MoveTowards(speed, 0f, deceleration * dt);
         }
-        speed = Mathf.Max(0f, speed);
+        speed = Mathf.Clamp(speed, -maxReverseSpeed, maxSpeed);
 
         Vector3 pos = rb.position;
         Quaternion rot = rb.rotation;
         Vector3 scale = transform.lossyScale;
 
         // 1) 수평 이동 + 회전 (뒷바퀴 축 기준 자전거 모델)
-        float dist = speed * dt;
-        if (dist > 0f)
+        float dist = speed * dt;   // 후진이면 음수
+        if (Mathf.Abs(dist) > 0f)
         {
             Vector3 up = Vector3.up;
             Vector3 fw = Vector3.ProjectOnPlane(rot * forwardLocal, up).normalized;
@@ -396,6 +412,7 @@ public class CarDrive : MonoBehaviour
         if (c == null) return true;
         if (c.transform.IsChildOf(transform)) return true; // 차 자신
         if (c.GetComponentInParent<Unity.XR.CoreUtils.XROrigin>() != null) return true; // 플레이어
+        if (c.attachedRigidbody && c.attachedRigidbody.GetComponentInParent<NpcSystem.NPCRagdoll>() is { Active: true }) return true;
         return false;
     }
 

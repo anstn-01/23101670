@@ -39,6 +39,8 @@ public class BoxConveyor : MonoBehaviour
     }
     readonly List<Item> items = new List<Item>();
     public Transform LastBox { get; private set; }
+    // 벨트 위 상자가 지금 움직이는 중인지 (효과음용)
+    public bool BeltMoving { get; private set; }
     public bool IsMoving(Transform box) { foreach (var it in items) if (it.t == box) return !it.detached && it.dist < it.len - 1e-3f; return false; }
     readonly List<Transform> ribs = new List<Transform>();
     float ribMin, ribMax;
@@ -138,6 +140,8 @@ public class BoxConveyor : MonoBehaviour
                 it.releaseFrames = 6;
             }
         }
+
+        BeltMoving = moving;
 
         // 벨트 줄무늬가 흐르는 것처럼
         if (moving && ribs.Count > 1)

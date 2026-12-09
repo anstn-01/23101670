@@ -33,6 +33,14 @@ public class BoxFlap : MonoBehaviour
 
     void Start()
     {
+        // 씬에 미리 놓아 둔 상자는 저장/불러오기 후 잡기 연결이 비어 있으므로, 자기 GrabTip 의 잡기와 다시 연결
+        if (interactable == null)
+        {
+            var tip = transform.Find("GrabTip");
+            if (tip != null)
+                foreach (var c in tip.GetComponents<Component>())
+                    if (c != null && c.GetType().Name == "XRSimpleInteractable") { SetInteractable(c); break; }
+        }
         // 날개가 상자 높이보다 길면(낮은 상자) 바닥 아래로 삐져나오기 전에 멈춤
         float h = transform.localPosition.y * 2f - 0.005f;     // 경첩 ~ 상자 바닥
         wallLimit = maxAngle;

@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Locomotion.Gravity;
+using UnityEngine.XR.Interaction.Toolkit.Locomotion.Jump;
 
 // XR Origin 에 붙이는 스크립트.
 // 헤드셋(카메라)이 직접 움직일 때(실제로 걸어다니거나, 시뮬레이터 WASD)도
@@ -27,21 +29,55 @@ public class HeadCollisionBlocker : MonoBehaviour
 
     XROrigin origin;
     CharacterController cc;
+    GravityProvider gravity;
+    JumpProvider jump;
     Transform cam;
     Vector3 prevLocalHead;
     bool hasPrev;
+    // 점프 후 공중에 있는 동안에는 바닥 붙이기를 하지 않음 (점프하자마자 바닥으로 끌려 내려오는 문제 방지)
+    bool airborne;
+    float groundedTime;
+    float prevOriginY;
     readonly RaycastHit[] hits = new RaycastHit[32];
 
     void Awake()
     {
         origin = GetComponent<XROrigin>();
         cc = GetComponent<CharacterController>();
+        gravity = GetComponentInChildren<GravityProvider>(true);
+        jump = GetComponentInChildren<JumpProvider>(true);
     }
 
-    void OnEnable() { hasPrev = false; }
+    void OnEnable()
+    {
+        hasPrev = false;
+        airborne = false;
+        groundedTime = 0f;
+        prevOriginY = transform.position.y;
+    }
 
     void LateUpdate()
     {
+        // 공중 상태 추적 (머리가 안 움직이는 프레임에도 매번 갱신)
+        bool grounded = gravity != null && gravity.isActiveAndEnabled
+            ? gravity.isGrounded
+            : cc == null || cc.isGrounded;
+        bool jumping = jump != null && jump.isJumping;
+        float originDy = transform.position.y - prevOriginY;
+        prevOriginY = transform.position.y;
+        if (jumping || (!grounded && Mathf.Abs(originDy) > 0.0005f))
+        {
+            airborne = true;
+            groundedTime = 0f;
+        }
+        else if (airborne)
+        {
+            // 착지한 뒤 잠깐(0.1초) 계속 땅에 있어야 다시 바닥 따라가기 시작
+            if (grounded) groundedTime += Time.deltaTime;
+            else groundedTime = 0f;
+            if (groundedTime > 0.1f) airborne = false;
+        }
+
         if (cam == null)
         {
             if (origin != null && origin.Camera != null) cam = origin.Camera.transform;
@@ -82,7 +118,9 @@ public class HeadCollisionBlocker : MonoBehaviour
         correction.y = 0f;
 
         // 머리 아래 바닥 높이에 맞춰 몸 높이 조정 (인도 턱/계단을 걸어서 오르내리기)
-        if (followGround && (cc == null || cc.velocity.y < 0.5f))
+
+
+        if (followGround && grounded && !jumping && !airborne)
         {
             float feetY = transform.position.y;
             Vector3 probe = new Vector3(reached.x, feetY + stepHeight + 0.1f, reached.z);
@@ -100,6 +138,7 @@ public class HeadCollisionBlocker : MonoBehaviour
         if (ccOn) cc.enabled = false;
         transform.position += correction;
         if (ccOn) cc.enabled = true;
+        prevOriginY = transform.position.y; // 바닥 맞추기로 생긴 이동은 공중 판정에서 제외
     }
 
     bool GroundBelow(Vector3 from, float maxDist, out float groundY)

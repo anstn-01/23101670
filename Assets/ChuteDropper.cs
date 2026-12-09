@@ -52,9 +52,13 @@ public class ChuteDropper : MonoBehaviour
         if (outletLight) { StopAllCoroutines(); StartCoroutine(Flash()); }
     }
 
+    float baseIntensity = -1f;   // 원래 밝기 (한 번만 기억 → 연속으로 눌러도 빛이 계속 세지지 않음)
+
     IEnumerator Flash()
     {
-        float baseI = outletLight.intensity;
+        if (baseIntensity < 0f) baseIntensity = outletLight.intensity;
+        float baseI = baseIntensity;
+        outletLight.intensity = baseI;
         for (float t = 0; t < 0.5f; t += Time.deltaTime)
         {
             outletLight.intensity = baseI * (1f + 2.5f * Mathf.Sin(t / 0.5f * Mathf.PI));
