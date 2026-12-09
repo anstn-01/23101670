@@ -231,12 +231,10 @@ public class BoxConveyor : MonoBehaviour
         // 상자 자체 잡기 (벽 콜라이더만 사용하도록 날개보다 먼저 붙임)
         grab = AddGrab(root.gameObject);
 
-        // 윗날개 4장: Z쪽(아래 깔림) 먼저, X쪽(위에 덮음)
+        // 윗날개 2장: 양옆(X쪽)에서 하나씩 덮으면 가운데에서 만나 윗면 전체가 닫힘
         float top = s.y * 0.5f;
-        Flap(root, "Flap_ZP", new Vector3(0, top, s.z * 0.5f), Vector3.back,    s.z * 0.5f, s.x - 0.004f, false, 198f);
-        Flap(root, "Flap_ZN", new Vector3(0, top, -s.z * 0.5f), Vector3.forward, s.z * 0.5f, s.x - 0.004f, false, 202f);
-        Flap(root, "Flap_XP", new Vector3(s.x * 0.5f, top + th, 0), Vector3.left,  s.x * 0.5f, s.z - 0.004f, true, 205f);
-        Flap(root, "Flap_XN", new Vector3(-s.x * 0.5f, top + th, 0), Vector3.right, s.x * 0.5f, s.z - 0.004f, true, 195f);
+        Flap(root, "Flap_XP", new Vector3(s.x * 0.5f, top, 0), Vector3.left,  s.x * 0.5f, s.z - 0.004f, true, 205f);
+        Flap(root, "Flap_XN", new Vector3(-s.x * 0.5f, top, 0), Vector3.right, s.x * 0.5f, s.z - 0.004f, true, 195f);
 
         // 물건 넣기 + 테이프 봉인
         var slot = root.gameObject.AddComponent<BoxSlot>();

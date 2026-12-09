@@ -14,8 +14,8 @@ public class BoxTestRecorder : MonoBehaviour
 
     IEnumerator Start()
     {
-        var btn = FindFirstObjectByType<RedPushButton>();
-        var feed = FindFirstObjectByType<BoxConveyor>();
+        var btn = FindAnyObjectByType<RedPushButton>();
+        var feed = FindAnyObjectByType<BoxConveyor>();
         if (btn == null || feed == null) { Debug.LogError("[Rec] 버튼/컨베이어 없음"); yield break; }
 
         Directory.CreateDirectory(outputDir);

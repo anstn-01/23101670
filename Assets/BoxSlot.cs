@@ -4,7 +4,7 @@
 // - 상자 안쪽 크기보다 크면 비율을 유지한 채 줄여서 넣음 (가장 잘 맞는 방향으로 눕히기도 함)
 // - 넣은 물건은 상자에 고정돼서 상자를 들고 흔들어도 밖으로 튀어나오지 않음
 // - 상자 안 물건을 다시 손으로 잡으면 원래 크기로 돌아와서 꺼낼 수 있음
-// - 날개 4장을 다 닫고 손을 떼면 테이프가 자동으로
+// - 날개 2장(양옆)을 다 닫고 손을 떼면 테이프가 자동으로
 //   앞면 → 윗면 이음새 → 뒷면으로 붙어서 상자가 봉인됨 (날개 잠김, 안 물건 못 꺼냄)
 using System.Collections;
 using System.Collections.Generic;
@@ -19,7 +19,7 @@ public class BoxSlot : MonoBehaviour
     public float margin = 0.012f;        // 벽과 물건 사이 여유
     public float captureAbove = 0.16f;   // 입구 위 이 높이 안으로 들어오면 넣기
     public float minScale = 0.3f;
-    [Tooltip("날개 4장이 다 닫히고 손을 뗀 뒤 이 시간(초)이 지나면 테이프 자동 부착")]
+    [Tooltip("날개 2장이 다 닫히고 손을 뗀 뒤 이 시간(초)이 지나면 테이프 자동 부착")]
     public float autoSealDelay = 0.3f;
     public bool Sealed { get; private set; }
     internal bool IsLoadedOnPickup => cargoBed != null;
@@ -130,6 +130,35 @@ public class BoxSlot : MonoBehaviour
         }
     }
 
+    void Awake()
+    {
+        UseTwoFlaps();
+    }
+
+    // 날개는 양옆(X쪽, over) 2장만 사용. 예전에 만든 상자(씬에 미리 놓은 상자 등)에 남아 있는
+    // 앞뒤(Z쪽, 아래 깔리는) 날개는 지우고, 2장 날개를 그 높이(상자 윗면)로 내려서 틈 없이 덮이게 함
+    void UseTwoFlaps()
+    {
+        var all = GetComponentsInChildren<BoxFlap>(true);
+        var keep = new List<BoxFlap>();
+        float hingeY = float.NaN;
+        foreach (var f in all)
+        {
+            if (f.over) { keep.Add(f); continue; }
+            hingeY = f.transform.localPosition.y;
+            f.gameObject.SetActive(false);
+            Destroy(f.gameObject);
+        }
+        if (keep.Count == 0 || float.IsNaN(hingeY)) return;
+        foreach (var f in keep)
+        {
+            var p = f.transform.localPosition;
+            p.y = hingeY;
+            f.transform.localPosition = p;
+        }
+        flaps = keep.ToArray();
+    }
+
     void Start()
     {
         if (scanner) return;
@@ -154,7 +183,7 @@ public class BoxSlot : MonoBehaviour
         {
             if (Time.time < nextConvSearch) return;
             nextConvSearch = Time.time + 5f;
-            scanConv = FindFirstObjectByType<BoxConveyor>();
+            scanConv = FindAnyObjectByType<BoxConveyor>();
             if (scanConv == null) return;
         }
         var box = scanConv.LastBox;
@@ -265,7 +294,7 @@ public class BoxSlot : MonoBehaviour
     bool AllClosed() { var f = Flaps; if (f.Length == 0) return false; foreach (var x in f) if (x.angle > 3f) return false; return true; }
     bool AnyHeld() { foreach (var x in Flaps) if (x != null && x.IsHeld) return true; return false; }
 
-    // 날개 4장이 다 닫히고 손을 뗀 상태가 잠깐 유지되면 테이프 자동 부착
+    // 날개 2장이 다 닫히고 손을 뗀 상태가 잠깐 유지되면 테이프 자동 부착
     void CheckAutoSeal()
     {
         if (AllClosed() && !AnyHeld())
@@ -299,7 +328,7 @@ public class BoxSlot : MonoBehaviour
         }
         if (mat == null)
         {
-            var conv = FindFirstObjectByType<BoxConveyor>();
+            var conv = FindAnyObjectByType<BoxConveyor>();
             if (conv != null && conv.tapeMaterial != null) mat = conv.tapeMaterial;
         }
         if (mat == null)

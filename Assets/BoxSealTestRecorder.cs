@@ -16,11 +16,11 @@ public class BoxSealTestRecorder : MonoBehaviour
 
     IEnumerator Start()
     {
-        var red = FindFirstObjectByType<RedPushButton>();
-        var blue = FindFirstObjectByType<BluePushButton>();
-        var feed = FindFirstObjectByType<BoxConveyor>();
-        var dropper = FindFirstObjectByType<ChuteDropper>();
-        var disp = FindFirstObjectByType<TapeDispenser>();
+        var red = FindAnyObjectByType<RedPushButton>();
+        var blue = FindAnyObjectByType<BluePushButton>();
+        var feed = FindAnyObjectByType<BoxConveyor>();
+        var dropper = FindAnyObjectByType<ChuteDropper>();
+        var disp = FindAnyObjectByType<TapeDispenser>();
         if (!red || !blue || !feed || !dropper || !disp) { Debug.LogError("[Rec] 버튼/컨베이어/슈트/테이프 기계 중 없는 것이 있어요"); yield break; }
 
         Directory.CreateDirectory(outputDir);

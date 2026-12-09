@@ -14,7 +14,7 @@ public class ChuteTestRecorder : MonoBehaviour
     IEnumerator Start()
     {
         if (showcase) { yield return Showcase(); yield break; }
-        var btn = FindFirstObjectByType<BluePushButton>();
+        var btn = FindAnyObjectByType<BluePushButton>();
         var chute = GameObject.Find("Chute_VD01");
         if (btn == null || chute == null) { Debug.LogError("[Rec] 파란 버튼/슈트 없음"); yield break; }
 
@@ -75,8 +75,8 @@ public class ChuteTestRecorder : MonoBehaviour
     // 물품 10개를 하나씩 돌려가며 클로즈업
     IEnumerator Showcase()
     {
-        var btn = FindFirstObjectByType<BluePushButton>();
-        var dropper = FindFirstObjectByType<ChuteDropper>();
+        var btn = FindAnyObjectByType<BluePushButton>();
+        var dropper = FindAnyObjectByType<ChuteDropper>();
         if (btn == null || dropper == null) { Debug.LogError("[Rec] 버튼/드로퍼 없음"); yield break; }
         Directory.CreateDirectory(outputDir);
         foreach (var f in Directory.GetFiles(outputDir, "*.jpg")) File.Delete(f);

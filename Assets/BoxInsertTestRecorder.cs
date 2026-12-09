@@ -13,8 +13,8 @@ public class BoxInsertTestRecorder : MonoBehaviour
 
     IEnumerator Start()
     {
-        var feed = FindFirstObjectByType<BoxConveyor>();
-        var dropper = FindFirstObjectByType<ChuteDropper>();
+        var feed = FindAnyObjectByType<BoxConveyor>();
+        var dropper = FindAnyObjectByType<ChuteDropper>();
         if (feed == null || dropper == null) { Debug.LogError("[Rec] 컨베이어/슈트 없음"); yield break; }
         Directory.CreateDirectory(outputDir);
         foreach (var f in Directory.GetFiles(outputDir, "*.jpg")) File.Delete(f);
