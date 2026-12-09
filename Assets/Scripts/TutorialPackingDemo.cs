@@ -2,7 +2,7 @@
 // Recordings/demo_on.txt 첫 줄이 "on" 일 때만, Tutorial 씬 플레이 중에 작동합니다.
 // 헤드셋 없이 튜토리얼의 포장 단계를 손 대신 진행해서 보여줍니다. (Tools > Record Box Seal Test 와 같은 방식)
 //   트럭이 트랙에서 택배 작업장 입구로 들어가 테이블 옆에 섬 → 테이블 위 물건을 상자에 넣기
-//   → 날개 4장 닫기(테이프 자동 포장) → 상자를 들어 짐칸에 싣기 → 다시 탑승
+//   → 날개 2장 닫기(테이프 자동 포장) → 상자를 들어 짐칸에 싣기 → 다시 탑승
 // 화면은 시연용 카메라로 보여줍니다. 튜토리얼 안내판은 플레이어 시선 앞에 그대로 떠 있습니다.
 #if UNITY_EDITOR
 using System;
@@ -34,13 +34,13 @@ public class TutorialPackingDemo : MonoBehaviour
     IEnumerator Start()
     {
         yield return new WaitForSeconds(1f);
-        tut = FindFirstObjectByType<DrivingTutorial>();
-        car = FindFirstObjectByType<CarDrive>();
-        seat = FindFirstObjectByType<CarSeat>();
-        origin = FindFirstObjectByType<XROrigin>();
+        tut = FindAnyObjectByType<DrivingTutorial>();
+        car = FindAnyObjectByType<CarDrive>();
+        seat = FindAnyObjectByType<CarSeat>();
+        origin = FindAnyObjectByType<XROrigin>();
         area = GameObject.Find("ParcelSet").transform;
         house = area.parent != null ? area.parent : area;
-        bed = FindFirstObjectByType<PickupCargoBed>();
+        bed = FindAnyObjectByType<PickupCargoBed>();
         if (!tut || !car || !origin || !bed) { Debug.LogError("[시연] 필요한 오브젝트가 없어요."); yield break; }
 
         cam = new GameObject("DemoCam").AddComponent<Camera>();
@@ -112,7 +112,7 @@ public class TutorialPackingDemo : MonoBehaviour
         yield return WaitStep("날개 닫아", 4f);
         yield return Hold(1.2f);
 
-        // ---------- 3) 날개 4장 닫기 → 테이프 자동 포장 ----------
+        // ---------- 3) 날개 2장 닫기 → 테이프 자동 포장 ----------
         View(bt.position + new Vector3(1.1f, 1.0f, 0.6f), bt.position, false);
         yield return Hold(0.8f);
         var flaps = bt.GetComponentsInChildren<BoxFlap>();

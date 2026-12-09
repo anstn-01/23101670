@@ -29,8 +29,8 @@ public class CarDrive : MonoBehaviour
     public float maxReverseSpeed = 3f;
     [Tooltip("가속도 (m/s²)")]
     public float acceleration = 3f;
-    [Tooltip("입력을 놓았을 때 감속도 (m/s²)")]
-    public float deceleration = 4f;
+    [Tooltip("입력을 놓았을 때 / 반대로 밟았을 때 감속도 (m/s²)")]
+    public float deceleration = 6f;     // 멈추는 힘 (예전 4 → 1.5배)
     [Tooltip("운전대를 끝까지 돌렸을 때 앞바퀴가 꺾이는 각도")]
     public float maxSteerAngle = 35f;
     [Tooltip("앞바퀴가 운전대 방향으로 꺾이는 모습 표시")]

@@ -28,7 +28,7 @@ public class TestVideoCapture : MonoBehaviour
         if (!File.Exists(flag)) return;
         var lines = File.ReadAllLines(flag);
         if (lines.Length == 0 || !lines[0].Trim().Equals("on", StringComparison.OrdinalIgnoreCase)) return;
-        if (FindFirstObjectByType<TestVideoCapture>() != null) return;
+        if (FindAnyObjectByType<TestVideoCapture>() != null) return;
         var go = new GameObject("TestVideoCapture");
         DontDestroyOnLoad(go);
         go.AddComponent<TestVideoCapture>();

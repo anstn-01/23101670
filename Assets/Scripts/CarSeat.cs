@@ -81,7 +81,7 @@ public class CarSeat : MonoBehaviour
     [ContextMenu("Enter (탑승)")]
     public void Enter()
     {
-        origin = FindFirstObjectByType<XROrigin>();
+        origin = FindAnyObjectByType<XROrigin>();
         if (origin == null || eyePoint == null) return;
 
         // 이동 관련 기능 끄기
