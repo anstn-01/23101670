@@ -1,5 +1,7 @@
 # 23101670
 
+# 테스트 영상 크기가 커서 링크로 올리겠습니다.
+ https://drive.google.com/file/d/1tccXbf7Mf2G2bpCw1OP6m7W3wHORnyt7/view?usp=sharing
 
 <html>
 <body>
